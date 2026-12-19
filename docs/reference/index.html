@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | bitgram</title>
+  <meta name="description" content="Generate packet headers, bit fields, and register maps from YAML, JSON, or Ruby as ASCII, Unicode, SVG, PNG, and JPEG.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">bitgram</a>
+    <a href="https://github.com/ydah/bitgram">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#quick-start">Quick start</a>
+<a href="#ruby-api">Ruby API</a>
+<a href="#configuration">Configuration</a>
+<a href="#documentation">Documentation</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/bitgram#readme">bitgram README on main</a>. Check the <a href="https://rubygems.org/gems/bitgram">published version</a> for release availability.</p>
+<h2 id="quick-start">Quick start</h2>
+<p>Render a bundled preset immediately:</p>
+<pre><code class="language-sh">bitgram render --preset udp
+bitgram render --preset tcp -o tcp.svg
+</code></pre>
+<p>See the UDP text output</p>
+<pre><code class="language-text"> 0                   1                   2                   3
+ 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|          Source Port          |       Destination Port        |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|            Length             |           Checksum            |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+.                                                               .
+.                             Data                              .
+.                                                               .
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+</code></pre>
+<p>To define your own diagram, save this as <code>udp.yml</code>:</p>
+<pre><code class="language-yaml">version: 1
+title: UDP Header
+fields:
+  - { name: Source Port,      bits: 16 }
+  - { name: Destination Port, bits: 16 }
+  - { name: Length,           bits: 16 }
+  - { name: Checksum,         bits: 16 }
+  - { name: Data,             bits: variable }
+</code></pre>
+<p>Render it, choose a style, or validate it before generating output:</p>
+<pre><code class="language-sh">bitgram render udp.yml -o udp.svg
+bitgram render udp.yml --ascii-style unicode
+bitgram render udp.yml -o udp.png --scale 2  # Requires a raster converter
+bitgram validate udp.yml --strict
+</code></pre>
+<p>Use <code>bitgram init ipv6 &gt; ipv6.yml</code> to start from an editable preset. Browse the generated examples: <a href="https://github.com/ydah/bitgram/blob/main/examples/tcp.svg">TCP</a> · <a href="https://github.com/ydah/bitgram/blob/main/examples/udp.svg">UDP</a> · <a href="https://github.com/ydah/bitgram/blob/main/examples/ipv4.svg">IPv4</a> · <a href="https://github.com/ydah/bitgram/blob/main/examples/ipv6.svg">IPv6</a> · <a href="https://github.com/ydah/bitgram/blob/main/examples/icmp.svg">ICMP</a> · <a href="https://github.com/ydah/bitgram/blob/main/examples/arp.svg">ARP</a>.</p>
+<h2 id="ruby-api">Ruby API</h2>
+<p>Load a file, a YAML/JSON string, a Hash, or a bundled preset:</p>
+<pre><code class="language-ruby">require &quot;bitgram&quot;
+
+diagram = Bitgram.load_file(&quot;udp.yml&quot;)
+puts diagram.to_ascii(style: :unicode)
+diagram.save(&quot;udp.svg&quot;, theme: &quot;dark&quot;)
+diagram.save(&quot;udp.jpg&quot;, scale: 2, quality: 85) # Requires a raster converter
+</code></pre>
+<p>Or describe a register directly in Ruby:</p>
+<pre><code class="language-ruby">register = Bitgram.define(title: &quot;CTRL&quot;) do
+  row_bits 16
+  bit_order :lsb0
+  field &quot;EN&quot;, bits: 1, description: &quot;Enable&quot;
+  field &quot;MODE&quot;, bits: 3
+  reserved 4
+  field &quot;DIV&quot;, bits: 8
+end
+
+puts register.to_ascii
+</code></pre>
+<p>The <a href="https://github.com/ydah/bitgram/blob/main/docs/ruby-api.md">Ruby API guide</a> covers Hash and string inputs, overrides, diagnostics, and access to the logical layout.</p>
+<h2 id="configuration">Configuration</h2>
+<p>Set options in the definition, override them from the CLI, or pass renderer keywords in Ruby.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>layout.row_bits</code></td>
+<td><code>32</code></td>
+<td>Bits per row, from 1 to 128</td>
+</tr>
+<tr>
+<td><code>layout.bit_order</code></td>
+<td><code>msb0</code></td>
+<td>Number bits from the left or use <code>lsb0</code> from the right</td>
+</tr>
+<tr>
+<td><code>layout.offsets</code></td>
+<td><code>none</code></td>
+<td>Show decimal or hexadecimal byte offsets</td>
+</tr>
+<tr>
+<td><code>ascii.style</code></td>
+<td><code>rfc</code></td>
+<td>Choose RFC-style or Unicode borders</td>
+</tr>
+<tr>
+<td><code>svg.theme</code></td>
+<td><code>default</code></td>
+<td>Use <code>default</code>, <code>mono</code>, <code>dark</code>, <code>auto</code>, or a theme file</td>
+</tr>
+<tr>
+<td><code>raster.scale</code></td>
+<td><code>2</code></td>
+<td>Scale PNG/JPEG output</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sh">bitgram render --preset tcp --theme dark --set layout.offsets=hex -o tcp.svg
+</code></pre>
+<p>Fields also support <code>bytes</code>, <code>short</code>, <code>value</code>, <code>reserved</code>, <code>optional</code>, and <code>fill</code>. See the <a href="https://github.com/ydah/bitgram/blob/main/docs/format.md">complete format reference</a> and <a href="https://github.com/ydah/bitgram/blob/main/schema/bitgram.schema.json">JSON Schema</a> for all settings and editor completion.</p>
+<h2 id="documentation">Documentation</h2>
+<table>
+<thead>
+<tr>
+<th>Guide</th>
+<th>What's inside</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/ydah/bitgram/blob/main/docs/format.md">Definition format</a></td>
+<td>Fields, layout, themes, fitting strategies, and limits</td>
+</tr>
+<tr>
+<td><a href="https://github.com/ydah/bitgram/blob/main/docs/cli.md">CLI reference</a></td>
+<td>Commands, options, stdin, validation, and exit codes</td>
+</tr>
+<tr>
+<td><a href="https://github.com/ydah/bitgram/blob/main/docs/ruby-api.md">Ruby API</a></td>
+<td>Loading, rendering, DSL, diagnostics, and layout inspection</td>
+</tr>
+<tr>
+<td><a href="https://github.com/ydah/bitgram/blob/main/docs/presets.md">Protocol presets</a></td>
+<td>Bundled definitions and their RFC sources</td>
+</tr>
+<tr>
+<td><a href="https://github.com/ydah/bitgram/blob/main/docs/development.md">Development</a></td>
+<td>Tests, golden files, benchmarks, and implementation decisions</td>
+</tr>
+<tr>
+<td><a href="https://github.com/ydah/bitgram/blob/main/docs/releasing.md">Releasing</a></td>
+<td>Packaging and Trusted Publishing setup</td>
+</tr>
+</tbody>
+</table>
+<p>&lt;strong&gt;Rendering notes and input limits&lt;/strong&gt;</p>
+<ul>
+<li>Unicode borders assume ambiguous-width characters occupy one column. If your terminal displays them as two, use RFC style or adjust the terminal setting.</li>
+<li>PNG/JPEG use installed fonts. Japanese labels need a CJK font such as Noto Sans CJK JP; <code>bitgram doctor</code> checks fontconfig when available.</li>
+<li>SVG text widths are estimated. Increase <code>svg.char_width_ratio</code> or choose a monospace font if labels extend beyond their cells.</li>
+<li>YAML aliases and object tags are rejected. Input strings and files are limited to 1 MiB, definitions to 10,000 fields and 4,096 logical rows, and raster output to 50 million pixels. Definitions never cause network requests.</li>
+</ul>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/bitgram">RubyGems</a>
+  <a href="https://github.com/ydah/bitgram#readme">README</a>
+  <a href="https://github.com/ydah/bitgram/issues">Issues</a>
+</footer>
+</body>
+</html>
